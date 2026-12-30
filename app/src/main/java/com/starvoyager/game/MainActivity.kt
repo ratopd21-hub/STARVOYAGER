@@ -205,7 +205,8 @@ class SpaceRenderer : GLSurfaceView.Renderer {
     private var pitch=0f
     private var camX=0f
     private var camY=1.7f
-    private var camZ=5f
+    private var camZ=0f
+    private val earthRadius=24f
     private var speed=0f
     private var time=0f
     private var program=0
@@ -262,6 +263,10 @@ class SpaceRenderer : GLSurfaceView.Renderer {
             c+=smoothstep(.72,.9,fbm(n*23.0))*vec3(.18,.12,.07);
           } else if(uKind<3.5){
             c=mix(vec3(.25,.20,.14),vec3(.72,.62,.47),d);
+          } else if(uKind<4.5){
+            c=vec3(.28,.14,.055);
+          } else {
+            c=mix(vec3(.025,.16,.055),vec3(.10,.42,.16),d);
           }
           gl_FragColor=vec4(c*light,1.0);
         }
@@ -300,11 +305,15 @@ class SpaceRenderer : GLSurfaceView.Renderer {
             camZ+=(rz*moveX+fz*moveY)*factor
         }else{
             speed=0f
-            camX+=(rx*moveX+fx*moveY)*.075f
-            camZ+=(rz*moveX+fz*moveY)*.075f
-            camY=camY.coerceIn(1.55f,1.8f)
+            // Spherical surface movement; keep the camera 1.7 m above local terrain.
+            val step=.10f
+            camX+=(rx*moveX+fx*moveY)*step
+            camZ+=(rz*moveX+fz*moveY)*step
+            val radial2=(camX*camX+camZ*camZ).coerceAtMost(earthRadius*earthRadius*.92f)
+            camY=-earthRadius+sqrt(earthRadius*earthRadius-radial2)+1.7f
         }
-        Matrix.setLookAtM(view,0,camX,camY,camZ,camX+fx,camY+fy,camZ+fz,0f,1f,0f)
+        val upY=if(flying) 1f else ((camY-1.7f+earthRadius)/earthRadius).coerceIn(.05f,1f)
+        Matrix.setLookAtM(view,0,camX,camY,camZ,camX+fx,camY+fy,camZ+fz,0f,upY,0f)
         GLES20.glUseProgram(program)
         val pos=GLES20.glGetAttribLocation(program,"aPosition")
         val col=GLES20.glGetUniformLocation(program,"uColor")
@@ -312,8 +321,18 @@ class SpaceRenderer : GLSurfaceView.Renderer {
         val kind=GLES20.glGetUniformLocation(program,"uKind")
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program,"uTime"),time)
         drawStars(pos,col,m)
-        draw(ground,pos,col,m,kind,0f,-.12f,-18f,1f,1f,1f,.2f,.27f,.32f,3f)
-        // Planets are procedurally shaded spheres; distances are a compressed visual preview for this prototype.
+        // Spherical Earth: the starting position is on the surface, not a flat plane.
+        draw(sphere,pos,col,m,kind,0f,-earthRadius,0f,earthRadius,earthRadius,earthRadius,.1f,.25f,.65f,0f)
+        // Small landing-site grove: trunks and leafy crowns.
+        for(i in 0 until 9){
+            val a=i*0.72f+0.35f
+            val d=5.0f+(i%3)*1.8f
+            val tx=cos(a)*d; val tz=sin(a)*d
+            val surfaceY=-earthRadius+sqrt((earthRadius*earthRadius-tx*tx-tz*tz).coerceAtLeast(1f))
+            draw(sphere,pos,col,m,kind,tx,surfaceY+0.75f,tz,.22f,.9f,.22f,.30f,.19f,.09f,4f)
+            draw(sphere,pos,col,m,kind,tx,surfaceY+1.75f,tz,1.05f,1.25f,1.05f,.08f,.32f,.14f,5f)
+        }
+        // Planet positions remain a compressed visual navigation view; physical data is SI-based.
         draw(sphere,pos,col,m,kind,-18f,10f,-75f,9f,9f,9f,.1f,.25f,.65f,0f)
         draw(sphere,pos,col,m,kind,23f,7f,-115f,5f,5f,5f,.8f,.25f,.1f,1f)
         draw(sphere,pos,col,m,kind,0f,18f,-175f,18f,18f,18f,.8f,.55f,.25f,2f)
