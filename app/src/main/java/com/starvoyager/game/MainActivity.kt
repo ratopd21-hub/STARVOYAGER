@@ -67,6 +67,7 @@ class SpaceRenderer : GLSurfaceView.Renderer {
     private var angle=0f
     private var program=0
     private lateinit var vertices: FloatBuffer
+    private lateinit var shipVertices: FloatBuffer
     private val projection=FloatArray(16)
     private val view=FloatArray(16)
     private val model=FloatArray(16)
@@ -81,6 +82,14 @@ class SpaceRenderer : GLSurfaceView.Renderer {
         for(i in 0 until 300){ points[i*3]=(rnd.nextFloat()-0.5f)*18f; points[i*3+1]=(rnd.nextFloat()-0.5f)*10f; points[i*3+2]=-rnd.nextFloat()*18f }
         vertices=ByteBuffer.allocateDirect(points.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         vertices.put(points).position(0)
+        val ship = floatArrayOf(
+            -0.85f,0f,0f, 0.35f,0.22f,0f, 0.35f,-0.22f,0f,
+            0.35f,0.22f,0f, 0.85f,0f,0f, 0.35f,-0.22f,0f,
+            -0.85f,0f,0f, -0.35f,0.28f,0f, -0.35f,-0.28f,0f,
+            0.3f,0.12f,0f, 0.65f,0f,0f, 0.3f,-0.12f,0f
+        )
+        shipVertices=ByteBuffer.allocateDirect(ship.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        shipVertices.put(ship).position(0)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
     override fun onSurfaceChanged(gl: GL10?, w:Int,h:Int) { GLES20.glViewport(0,0,w,h); Matrix.perspectiveM(projection,0,60f,w.toFloat()/h,0.1f,100f) }
@@ -109,7 +118,9 @@ class SpaceRenderer : GLSurfaceView.Renderer {
     private fun drawShip(pos:Int,col:Int,u:Int) {
         Matrix.setIdentityM(model,0); Matrix.translateM(model,0,0f,-0.6f,1f); Matrix.rotateM(model,0,-12f,0f,1f,0f); Matrix.scaleM(model,0,0.7f,0.22f,0.25f)
         Matrix.multiplyMM(mvp,0,view,0,model,0); Matrix.multiplyMM(mvp,0,projection,0,mvp,0)
-        GLES20.glUniformMatrix4fv(u,1,false,mvp,0); GLES20.glUniform4f(col,0.7f,0.85f,0.95f,1f); GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,0)
+        GLES20.glUniformMatrix4fv(u,1,false,mvp,0); GLES20.glUniform4f(col,0.7f,0.85f,0.95f,1f)
+        shipVertices.position(0); GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,0,shipVertices)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,12)
     }
     private fun link(v:String,f:String):Int {
         fun shader(type:Int,src:String):Int { val s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,src); GLES20.glCompileShader(s); return s }
